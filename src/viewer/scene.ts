@@ -11,6 +11,7 @@ export class Viewer {
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
   readonly controls: OrbitControls;
+  private bounds = new THREE.Box3();
   private key: THREE.DirectionalLight;
   private object: THREE.Object3D | null = null;
   private ro: ResizeObserver;
@@ -48,9 +49,14 @@ export class Viewer {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
-    this.controls.enablePan = false;
+    this.controls.enablePan = true;
+    this.controls.screenSpacePanning = true;
+    this.controls.zoomToCursor = true; // przybliżanie w miejsce palców / kursora
     this.controls.rotateSpeed = 0.8;
-    this.controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE };
+    // 1 palec: obrót; 2 palce: rozsuwanie = zoom, przesuwanie = przesuwanie widoku
+    this.controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+    this.controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+    this.renderer.domElement.addEventListener('dblclick', () => this.reset());
 
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(host);
@@ -73,7 +79,7 @@ export class Viewer {
     const fitH = this.size / 2 / Math.tan(fov / 2);
     const fitW = fitH / Math.min(1, this.camera.aspect);
     const dist = Math.max(fitH, fitW) * 1.25;
-    this.controls.minDistance = dist * 0.35;
+    this.controls.minDistance = dist * 0.08; // mocne zbliżenie na detale
     this.controls.maxDistance = dist * 2.5;
     if (resetRotation) {
       this.camera.position.set(0, 0, dist);
@@ -149,6 +155,23 @@ export class Viewer {
     this.scene.environmentRotation.set(this.tilt.x * 0.9, this.tilt.y * 0.9, 0);
     this.key.position.set(-3 + this.tilt.y * 6, 4 - this.tilt.x * 6, 6);
     this.controls.update();
+    // nie pozwól "uciec" widokiem poza obiekt
+    const t = this.controls.target;
+    if (this.object) this.bounds.setFromObject(this.object);
+    else this.bounds.makeEmpty();
+    const b = this.bounds;
+    const has = !b.isEmpty();
+    const cx = has ? THREE.MathUtils.clamp(t.x, b.min.x, b.max.x) - t.x : -t.x;
+    const cy = has ? THREE.MathUtils.clamp(t.y, b.min.y, b.max.y) - t.y : -t.y;
+    const cz = has ? THREE.MathUtils.clamp(t.z, b.min.z, b.max.z) - t.z : -t.z;
+    if (cx || cy || cz) {
+      t.x += cx;
+      t.y += cy;
+      t.z += cz;
+      this.camera.position.x += cx;
+      this.camera.position.y += cy;
+      this.camera.position.z += cz;
+    }
     this.renderer.render(this.scene, this.camera);
   }
 

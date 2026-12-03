@@ -221,7 +221,7 @@ async function itemView(id: number) {
     <header class="bar"><a href="#/" class="icon" aria-label="Wstecz">‹</a><h1 id="title" class="ellip">${esc(item.title)}</h1></header>
     <div class="stage">
       <div id="view3d"></div>
-      <div class="hint">Przeciągnij, aby obrócić · dwa palce: przybliż</div>
+      <div class="hint">1 palec: obrót · 2 palce: przybliż i przesuń · 2× stuknij: reset</div>
       <div class="stage-tools">
         <button id="flip">↻ ${isCoin ? 'Awers/rewers' : 'Odwróć'}</button>
         <button id="tilt">✦ Przechył</button>
